@@ -35,12 +35,12 @@ Owning an area means making sure it works and being able to explain it. Asking o
 **Done when:** one command starts the lab, and labelled recordings exist for normal traffic and all 4 attacks.
 
 ### Hassan: features and model
-- [ ] Feature extractor (about 15 features per source) with tests
-- [ ] Turn Ahmad's recordings into a training CSV
-- [ ] Train the Random Forest, with train and test split by recording session
-- [ ] Evaluate: precision, recall, F1, confusion matrix, false positive rate
-- [ ] Compare with a simple fixed-threshold rule
-- [ ] Separate experiment on CICIDS2017
+- [x] Feature extractor (about 15 features per source) with tests
+- [ ] Turn Ahmad's recordings into a training CSV (code ready, waiting for recordings)
+- [ ] Train the Random Forest, with train and test split by recording session (code ready, waiting for recordings)
+- [ ] Evaluate: precision, recall, F1, confusion matrix, false positive rate (code ready, waiting for recordings)
+- [ ] Compare with a simple fixed-threshold rule (code ready, waiting for recordings)
+- [x] Separate experiment on CICIDS2017
 
 **Done when:** `model.joblib` is saved, with plots and an honest metrics table.
 
@@ -99,6 +99,19 @@ sudo bash scripts/test.sh             # all tests
 sudo /opt/aips-venv/bin/python -m ips.main --detector rules   # inside the lab's IPS machine
 ```
 `--detector rules` uses fixed thresholds, not AI. It is for working before the model exists, and is the baseline to compare the AI with.
+
+**For Ahmad, when recording:**
+- Record on the IPS machine, on the one interface that leads to the server: `tcpdump -i <interface> -s 128 -w data/raw/portscan_01.pcap`. Not `-i any`, which captures each packet more than once. Save as pcap, not pcapng.
+- Make at least 4 separate recordings of each type, with different speeds and options. About 30% of them are kept for testing only.
+- In an attack recording, every source except the normal user (10.0.1.20) counts as the attacker. So the attacker must do nothing but attack, and the normal user may browse at the same time.
+
+**Training the model** (Ubuntu, so that the model loads in the IPS; run `setup_ubuntu.sh` again first, it now installs pandas and matplotlib):
+```bash
+/opt/aips-venv/bin/python -m ml.dataset   # data/raw/*.pcap -> data/dataset.csv
+/opt/aips-venv/bin/python -m ml.train     # -> data/model.joblib, and docs/results/live_*
+/opt/aips-venv/bin/python -m ml.cicids    # data/cicids2017/*.csv -> docs/results/cicids2017_*
+```
+After any change to `ips/features.py`, run the first two again.
 
 ## Order of work
 
