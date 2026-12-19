@@ -16,11 +16,11 @@ Owning an area means making sure it works and being able to explain it. Asking o
 ## Tasks
 
 ### Moazzam: IPS engine
-- [ ] Capture packets with NFQUEUE and accept or drop them
-- [ ] Blocklist: block for 60 s, auto-unblock, whitelist
-- [ ] "Detect only" and "block" modes
-- [ ] Load the model and block after two high-confidence results in a row
-- [ ] Write events for the dashboard
+- [x] Capture packets with NFQUEUE and accept or drop them
+- [x] Blocklist: block for 60 s, auto-unblock, whitelist
+- [x] "Detect only" and "block" modes
+- [ ] Load the model and block after two high-confidence results in a row (code ready, waiting for the trained model)
+- [x] Write events for the dashboard
 - [ ] Connect everyone's parts and keep `main` working
 
 **Done when:** a live port scan is blocked automatically and the normal user is not.
@@ -76,7 +76,29 @@ Example event:
 ```json
 {"time": 1767000000.0, "type": "block", "src": "10.0.1.10", "label": "portscan", "confidence": 0.97, "reasons": ["unique_ports", "unanswered_ratio"]}
 ```
-Event types: `stats`, `alert`, `block`, `unblock`, `mode`
+Event types: `stats` (every second), `alert`, `block`, `unblock`, `mode`, `error`
+
+Commands the engine accepts:
+```json
+{"cmd": "mode", "mode": "detect"}
+{"cmd": "mode", "mode": "block"}
+{"cmd": "block", "src": "10.0.1.10"}
+{"cmd": "unblock", "src": "10.0.1.10"}
+```
+
+**For Hassan:**
+- `packet` is the `Packet` in `ips/packet.py`: `time, src, dst, proto, sport, dport, flags, size`. Use its `parse()` on the recordings too, so training and live features match.
+- `update` also receives the server's replies, so unanswered connections can be counted.
+- Forget old sources in `update`. A flood with fake addresses would otherwise fill the memory.
+- `model.joblib` holds `{"model": ..., "features": [...], "baseline": {...}}`. `baseline` is optional: the typical value of each feature for normal traffic. It makes the "reasons" specific to each attack.
+
+**Running the engine** (Ubuntu, from the project folder):
+```bash
+sudo bash scripts/setup_ubuntu.sh     # once
+sudo bash scripts/test.sh             # all tests
+sudo /opt/aips-venv/bin/python -m ips.main --detector rules   # inside the lab's IPS machine
+```
+`--detector rules` uses fixed thresholds, not AI. It is for working before the model exists, and is the baseline to compare the AI with.
 
 ## Order of work
 
