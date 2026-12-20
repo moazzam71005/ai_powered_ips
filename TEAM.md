@@ -26,13 +26,15 @@ Owning an area means making sure it works and being able to explain it. Asking o
 **Done when:** a live port scan is blocked automatically and the normal user is not.
 
 ### Ahmad: lab and attacks
-- [ ] Script to create and remove the virtual network (attacker, normal user, IPS, server)
-- [ ] Web server and SSH login target inside the lab
-- [ ] Attack scripts: port scan, SYN flood, brute force, HTTP flood
-- [ ] Normal traffic script: browsing, large downloads, fast clicking
-- [ ] Record several separate sessions of each type, labelled
+- [x] Script to create and remove the virtual network (attacker, normal user, IPS, server)
+- [x] Web server and SSH login target inside the lab
+- [x] Attack scripts: port scan, SYN flood, brute force, HTTP flood
+- [x] Normal traffic script: browsing, large downloads, fast clicking
+- [x] Record several separate sessions of each type, labelled
 
 **Done when:** one command starts the lab, and labelled recordings exist for normal traffic and all 4 attacks.
+
+How to use it, and the 32 recordings (`data/raw/`, listed in `manifest.csv`): [docs/lab_and_attacks.md](docs/lab_and_attacks.md). Start the lab with `sudo bash lab/lab.sh up`.
 
 ### Hassan: features and model
 - [x] Feature extractor (about 15 features per source) with tests
