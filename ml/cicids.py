@@ -72,7 +72,7 @@ def main():
              "Split in file order, first 70% of each attack for training. Every attack was "
              "recorded once, so training and test flows come from the same run. That is easier "
              "than a new network.\n\n"
-             f"As in the IPS, an attack below {THRESHOLD} confidence counts as normal.\n\n"
+             f"As in the IPS, a flow is an attack when the chance of any attack is at least {THRESHOLD}.\n\n"
              f"## All {len(every):,} test flows\n\n"
              "What the model would meet in practice. Many flows are identical to each other or "
              "to a training flow.\n\n"

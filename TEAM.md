@@ -38,10 +38,10 @@ How to use it, and the 32 recordings (`data/raw/`, listed in `manifest.csv`): [d
 
 ### Hassan: features and model
 - [x] Feature extractor (about 15 features per source) with tests
-- [ ] Turn Ahmad's recordings into a training CSV (code ready, waiting for recordings)
-- [ ] Train the Random Forest, with train and test split by recording session (code ready, waiting for recordings)
-- [ ] Evaluate: precision, recall, F1, confusion matrix, false positive rate (code ready, waiting for recordings)
-- [ ] Compare with a simple fixed-threshold rule (code ready, waiting for recordings)
+- [x] Turn Ahmad's recordings into a training CSV
+- [x] Train the Random Forest, with train and test split by recording session
+- [x] Evaluate: precision, recall, F1, confusion matrix, false positive rate
+- [x] Compare with a simple fixed-threshold rule
 - [x] Separate experiment on CICIDS2017
 
 **Done when:** `model.joblib` is saved, with plots and an honest metrics table.

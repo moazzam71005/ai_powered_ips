@@ -63,7 +63,7 @@ def main():
                    "Fixed rules": unseen["rule"].to_numpy()}
     notes = ("Tested on recordings the model never saw: " + ", ".join(sorted(sessions)) + ".\n\n"
              "Each row is one check of one source, four times per second. The IPS blocks after "
-             "two attack results in a row. The fixed rules only know port scans and SYN floods.")
+             "two attack results in a row, when the chance of any attack is at least 0.8. The fixed rules only know port scans and SYN floods.")
     print(write_report(args.results, "live", "Live model", notes, unseen["label"], predictions,
                        bundle["model"], FEATURES))
     print(f"Saved {args.out}")

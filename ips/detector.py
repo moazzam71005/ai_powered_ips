@@ -18,6 +18,21 @@ class Verdict(NamedTuple):
     reasons: list
 
 
+def attack_verdicts(classes, probabilities):
+    """For each row: the most likely attack, and how likely any attack is.
+
+    The chance of an attack is everything but "normal". Judging only the top
+    class would let a source through when the model is sure it is attacking
+    but undecided between, say, SYN flood and HTTP flood.
+    """
+    normal = list(classes).index(NORMAL)
+    attack = 1 - probabilities[:, normal]
+    others = probabilities.copy()
+    others[:, normal] = -1
+    labels = [str(c) for c in classes]
+    return [labels[i] for i in others.argmax(axis=1)], attack
+
+
 class ModelDetector:
     """Runs a trained model.
 
@@ -53,25 +68,26 @@ class ModelDetector:
         for src in sources:
             values = self.extractor.compute(src)
             rows.append([values[name] for name in self.features])
+        labels, attack = attack_verdicts(self.classes, self.model.predict_proba(rows))
         verdicts = {}
-        for src, row, probabilities in zip(sources, rows, self.model.predict_proba(rows)):
-            best = int(probabilities.argmax())
-            label = self.classes[best]
-            reasons = [] if label == NORMAL else self._reasons(row, best, probabilities[best])
-            verdicts[src] = Verdict(label, float(probabilities[best]), reasons)
+        for src, row, label, chance in zip(sources, rows, labels, attack):
+            if chance < 0.5:
+                verdicts[src] = Verdict(NORMAL, float(1 - chance), [])
+            else:
+                verdicts[src] = Verdict(label, float(chance), self._reasons(row, chance))
         return verdicts
 
-    def _reasons(self, row, best, confidence, count=3):
+    def _reasons(self, row, confidence, count=3):
         """The features that mattered most for this decision."""
         if self.baseline:
             # Reset one feature at a time to a normal value and see how much
-            # confidence the model loses.
+            # confidence in an attack the model loses.
             variants = []
             for i, name in enumerate(self.features):
                 changed = list(row)
                 changed[i] = self.baseline[name]
                 variants.append(changed)
-            weights = confidence - self.model.predict_proba(variants)[:, best]
+            weights = confidence - (1 - self.model.predict_proba(variants)[:, self.classes.index(NORMAL)])
         else:
             weights = self.model.feature_importances_
         ranked = sorted(zip(weights, self.features), reverse=True)

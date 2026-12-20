@@ -7,17 +7,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, precision_recall_fscore_support
 
-from ips.detector import NORMAL
+from ips.detector import NORMAL, attack_verdicts
 from ips.engine import Config
 
 THRESHOLD = Config().threshold
 
 
 def decide(model, rows):
-    """What the IPS acts on: an attack below the threshold counts as normal."""
-    probabilities = model.predict_proba(rows)
-    labels = model.classes_[probabilities.argmax(axis=1)]
-    return np.where(probabilities.max(axis=1) >= THRESHOLD, labels, NORMAL)
+    """What the IPS acts on, decided the same way as ips.detector."""
+    labels, attack = attack_verdicts(model.classes_, model.predict_proba(rows))
+    return np.where(attack >= THRESHOLD, labels, NORMAL)
 
 
 def false_positive_rate(truth, predicted):
