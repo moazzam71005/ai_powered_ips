@@ -19,7 +19,7 @@ Owning an area means making sure it works and being able to explain it. Asking o
 - [x] Capture packets with NFQUEUE and accept or drop them
 - [x] Blocklist: block for 60 s, auto-unblock, whitelist
 - [x] "Detect only" and "block" modes
-- [ ] Load the model and block after two high-confidence results in a row (code ready, waiting for the trained model)
+- [x] Load the model and block after two high-confidence results in a row
 - [x] Write events for the dashboard
 - [ ] Connect everyone's parts and keep `main` working
 
