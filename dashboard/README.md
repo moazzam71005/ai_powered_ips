@@ -28,7 +28,13 @@ the detector and the firewall are made up. The page shows a yellow
 
 ## 2. With the real IPS (Ubuntu, in the lab)
 
-`data/model.joblib` (Hassan's model) must be in place. From the project folder:
+`data/model.joblib` (Hassan's model) must be in place.
+
+**Easiest:** double-click `SentinelAI.bat` in the project folder (or run
+`sudo bash scripts/demo.sh` in Ubuntu). It starts the lab, the IPS, the
+dashboard and a normal user, opens the page, and shows a menu of attacks.
+
+By hand, from the project folder:
 
 ```bash
 sudo bash lab/lab.sh up                                                        # once
