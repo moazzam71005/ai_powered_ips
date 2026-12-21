@@ -143,7 +143,8 @@ def test_detect_mode_lets_scan_finish(net):
 
 def test_syn_flood_is_blocked(net):
     net.start_ips()
-    net.start("att", f"nping --tcp --flags syn -p80 --rate 2000 -c 40000 -H -N {SERVER}")
+    # nping sends far faster than --rate here, so the count must outlast the block.
+    net.start("att", f"nping --tcp --flags syn -p80 --rate 2000 -c 1000000 -H -N {SERVER}")
     net.wait(lambda: net.events("block"))
     assert net.events("block")[0]["label"] == "synflood"
     assert all(net.web("usr") for _ in range(5))

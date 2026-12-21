@@ -208,7 +208,10 @@ def _events(path, kind):
 
 QUEUE_PROBE = """
 table ip aips_probe {
-    chain forward { type filter hook forward priority 0; policy accept; queue flags bypass to 0 }
+    chain forward {
+        type filter hook forward priority 0; policy accept;
+        queue flags bypass to 0
+    }
 }
 """
 

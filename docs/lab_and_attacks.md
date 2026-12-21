@@ -151,11 +151,11 @@ the `session` column, never by packet.
 enough), but the live demo does: use a Linux machine or VM, or a WSL kernel built with it.
 
 ```bash
-sudo bash lab/lab.sh exec ips /opt/aips-venv/bin/python -m ips.main --detector rules   # in one terminal
-sudo bash attacks/demo.sh scan      # port scan, 25 s
+sudo bash lab/lab.sh exec ips /opt/aips-venv/bin/python -m ips.main   # in one terminal
+sudo bash attacks/demo.sh scan      # port scan of all ports, 25 s
 sudo bash attacks/demo.sh flood     # SYN flood, 20 s
 sudo bash attacks/demo.sh browse    # the normal user, 90 s (run next to scan or flood)
-sudo bash attacks/demo.sh all       # scan, 5 s pause, flood
+sudo bash attacks/demo.sh all       # scan, 40 s pause until the block runs out, flood
 ```
 
 ## What each attack looks like on the wire
