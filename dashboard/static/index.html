@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPS dashboard</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>AI-Powered IPS</h1>
+    <span id="status" class="pill pill-off" role="status">Connecting…</span>
+    <span id="fake" class="pill pill-fake" hidden title="Events come from dashboard/fake_engine.py, not the real IPS">Simulated data</span>
+  </div>
+  <div class="mode" role="group" aria-label="Engine mode">
+    <span class="mode-label">Mode</span>
+    <button type="button" data-mode="detect" aria-pressed="false">Detect only</button>
+    <button type="button" data-mode="block" aria-pressed="false">Block</button>
+  </div>
+</header>
+
+<main>
+  <section class="tiles" aria-label="Current numbers">
+    <div class="tile"><span class="tile-label">Packets / s</span><span class="tile-value" id="k-pps">–</span></div>
+    <div class="tile"><span class="tile-label">Traffic</span><span class="tile-value" id="k-bps">–</span></div>
+    <div class="tile"><span class="tile-label">Active sources</span><span class="tile-value" id="k-active">–</span></div>
+    <div class="tile"><span class="tile-label">Blocked now</span><span class="tile-value" id="k-blocked">–</span></div>
+    <div class="tile"><span class="tile-label">Dropped by firewall</span><span class="tile-value" id="k-dropped">–</span></div>
+    <div class="tile"><span class="tile-label">Alerts / blocks</span><span class="tile-value" id="k-totals">–</span></div>
+  </section>
+
+  <div class="grid">
+    <section class="card chart-card">
+      <div class="card-head">
+        <h2>Traffic through the IPS</h2>
+        <span class="sub">last 2 minutes, packets per second</span>
+      </div>
+      <div class="legend">
+        <span><i class="swatch s1"></i>Inspected by the IPS</span>
+        <span><i class="swatch s2"></i>Dropped by the firewall</span>
+        <span><i class="swatch marker"></i>Block</span>
+      </div>
+      <div id="chart" class="chart"></div>
+      <div id="tooltip" class="tooltip" hidden></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Blocked sources</h2>
+        <span class="sub" id="blocked-count"></span>
+      </div>
+      <ul id="blocked" class="blocked"></ul>
+      <form id="manual" class="manual">
+        <label for="manual-ip">Block an address by hand</label>
+        <div class="row">
+          <input id="manual-ip" name="ip" placeholder="10.0.1.10" inputmode="decimal" autocomplete="off" required>
+          <button type="submit" class="danger">Block</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Alerts and actions</h2>
+      <span class="sub">newest first</span>
+    </div>
+    <ol id="timeline" class="timeline"></ol>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
