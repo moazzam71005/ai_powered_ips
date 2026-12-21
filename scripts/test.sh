@@ -12,7 +12,7 @@ run() {
 }
 names=(engine manual_block scan_is_blocked detect_mode syn_flood traffic_flows)
 pids=()
-run engine tests/test_engine.py tests/test_features.py tests/test_ml.py & pids+=($!)
+run engine tests/test_engine.py tests/test_features.py tests/test_ml.py tests/test_dashboard.py & pids+=($!)
 for name in "${names[@]:1}"; do
     run "$name" tests/test_live.py -k "$name" & pids+=($!)
 done

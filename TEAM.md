@@ -47,8 +47,8 @@ How to use it, and the 32 recordings (`data/raw/`, listed in `manifest.csv`): [d
 **Done when:** `model.joblib` is saved, with plots and an honest metrics table.
 
 ### Arshia: dashboard and measurements
-- [ ] Dashboard: live traffic, alerts with reasons, blocked list, unblock button, mode switch
-- [ ] Build it on fake events first, then switch to real ones
+- [x] Dashboard: live traffic, alerts with reasons, blocked list, unblock button, mode switch
+- [ ] Build it on fake events first, then switch to real ones (fake done: `dashboard/fake_engine.py`)
 - [ ] Measure time to block, false positives, and throughput with and without the IPS
 - [ ] Charts of the results for the slides
 - [ ] Record the backup demo video
