@@ -103,14 +103,4 @@ are the same as the demo ones.
 
 ## 4. Backup demo video
 
-Record the screen with OBS (or Win+G on Windows) at 1920×1080, following the
-demo script in PLAN.md section 8:
-
-1. Dashboard with the normal user browsing: nothing blocked, "Engine running".
-2. Switch to **Detect only**, run the port scan: an alert appears, nothing is blocked.
-3. Switch to **Block**, repeat: blocked, and the orange "dropped" line rises.
-4. SYN flood: blocked; show the normal user's page still loading in a second window.
-5. Point to the reasons shown on the blocked source, then show the `docs/results/` charts.
-
-Record it with the **real** engine, not the simulation. If a simulated clip is
-ever used, the "Simulated data" badge must stay visible.
+Step by step in [docs/demo_video.md](../docs/demo_video.md).

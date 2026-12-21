@@ -79,7 +79,7 @@ while :; do
 
   SentinelAI is running: $URL   (a normal user is browsing)
 
-  1  Port scan             4  Web flood
+  1  Port scan             4  HTTP flood
   2  SYN flood             5  Proof: who can still open the website?
   3  Password guessing     6  Stop the attack
   q  Quit
@@ -89,7 +89,7 @@ MENU
         1) run_attack "Port scan" portscan syn_fast --duration 25 ;;
         2) run_attack "SYN flood" synflood hping_2000 --duration 20 ;;
         3) run_attack "Password guessing" bruteforce ssh_t4 --duration 20 ;;
-        4) run_attack "Web flood" httpflood ab_c50 --duration 20 ;;
+        4) run_attack "HTTP flood" httpflood ab_c50 --duration 20 ;;
         5) echo "  Attacker:    $(page att)"; echo "  Normal user: $(page usr)" ;;
         6) stop_attack; echo "  Attack stopped." ;;
         q|Q) finish ;;

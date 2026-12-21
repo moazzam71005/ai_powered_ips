@@ -51,7 +51,7 @@ How to use it, and the 32 recordings (`data/raw/`, listed in `manifest.csv`): [d
 - [x] Build it on fake events first, then switch to real ones
 - [ ] Measure time to block, false positives, and throughput with and without the IPS
 - [ ] Charts of the results for the slides
-- [ ] Record the backup demo video
+- [ ] Record the backup demo video ([how to](docs/demo_video.md))
 
 **Done when:** an attack appears on screen live and the measured results are in `docs/results/`.
 
