@@ -4,42 +4,68 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IPS dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23257de0' d='M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <h1>AI-Powered IPS</h1>
-    <span id="status" class="pill pill-off" role="status">Connecting…</span>
-    <span id="fake" class="pill pill-fake" hidden title="Events come from dashboard/fake_engine.py, not the real IPS">Simulated data</span>
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/>
+      <path class="logo-check" d="m8.5 12 2.5 2.5 4.5-5"/>
+    </svg>
+    <div>
+      <h1>AI-Powered IPS</h1>
+      <p class="tagline">Behaviour-based intrusion prevention</p>
+    </div>
   </div>
-  <div class="mode" role="group" aria-label="Engine mode">
-    <span class="mode-label">Mode</span>
-    <button type="button" data-mode="detect" aria-pressed="false">Detect only</button>
-    <button type="button" data-mode="block" aria-pressed="false">Block</button>
+  <div class="top-right">
+    <span id="fake" class="pill pill-fake" hidden title="Events come from dashboard/fake_engine.py, not the real IPS">Simulated data</span>
+    <span id="status" class="pill pill-off" role="status">Connecting…</span>
+    <div class="mode" role="group" aria-label="Engine mode">
+      <button type="button" data-mode="detect" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        Detect only
+      </button>
+      <button type="button" data-mode="block" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>
+        Block
+      </button>
+    </div>
   </div>
 </header>
 
 <main>
+  <section id="hero" class="hero hero-off" aria-live="polite">
+    <div class="hero-icon" aria-hidden="true"></div>
+    <div class="hero-text">
+      <div id="hero-title" class="hero-title">Connecting to the IPS…</div>
+      <div id="hero-sub" class="hero-sub"></div>
+    </div>
+    <div id="hero-mode" class="hero-mode"></div>
+  </section>
+
   <section class="tiles" aria-label="Current numbers">
-    <div class="tile"><span class="tile-label">Packets / s</span><span class="tile-value" id="k-pps">–</span></div>
+    <div class="tile"><span class="tile-label">Packets per second</span><span class="tile-value" id="k-pps">–</span></div>
     <div class="tile"><span class="tile-label">Traffic</span><span class="tile-value" id="k-bps">–</span></div>
     <div class="tile"><span class="tile-label">Active sources</span><span class="tile-value" id="k-active">–</span></div>
-    <div class="tile"><span class="tile-label">Blocked now</span><span class="tile-value" id="k-blocked">–</span></div>
-    <div class="tile"><span class="tile-label">Dropped by firewall</span><span class="tile-value" id="k-dropped">–</span></div>
+    <div class="tile tile-alarm-able"><span class="tile-label">Blocked now</span><span class="tile-value" id="k-blocked">–</span></div>
+    <div class="tile"><span class="tile-label">Packets dropped</span><span class="tile-value" id="k-dropped">–</span></div>
     <div class="tile"><span class="tile-label">Alerts / blocks</span><span class="tile-value" id="k-totals">–</span></div>
   </section>
 
   <div class="grid">
     <section class="card chart-card">
       <div class="card-head">
-        <h2>Traffic through the IPS</h2>
-        <span class="sub">last 2 minutes, packets per second</span>
-      </div>
-      <div class="legend">
-        <span><i class="swatch s1"></i>Inspected by the IPS</span>
-        <span><i class="swatch s2"></i>Dropped by the firewall</span>
-        <span><i class="swatch marker"></i>Block</span>
+        <div>
+          <h2>Traffic through the IPS</h2>
+          <p class="sub">Packets per second, last 2 minutes</p>
+        </div>
+        <div class="legend">
+          <span><i class="swatch s1"></i>Inspected</span>
+          <span><i class="swatch s2"></i>Dropped by firewall</span>
+          <span><i class="swatch marker"></i>Block</span>
+        </div>
       </div>
       <div id="chart" class="chart"></div>
       <div id="tooltip" class="tooltip" hidden></div>
@@ -47,8 +73,10 @@
 
     <section class="card">
       <div class="card-head">
-        <h2>Blocked sources</h2>
-        <span class="sub" id="blocked-count"></span>
+        <div>
+          <h2>Blocked sources</h2>
+          <p class="sub">Cut off by the kernel firewall, released automatically</p>
+        </div>
       </div>
       <ul id="blocked" class="blocked"></ul>
       <form id="manual" class="manual">
@@ -61,13 +89,27 @@
     </section>
   </div>
 
-  <section class="card">
-    <div class="card-head">
-      <h2>Alerts and actions</h2>
-      <span class="sub">newest first</span>
-    </div>
-    <ol id="timeline" class="timeline"></ol>
-  </section>
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Alerts and actions</h2>
+          <p class="sub">Newest first, with the features that drove each decision</p>
+        </div>
+      </div>
+      <ol id="timeline" class="timeline"></ol>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Attacks blocked</h2>
+          <p class="sub">Since the dashboard started</p>
+        </div>
+      </div>
+      <ul id="types" class="types"></ul>
+    </section>
+  </div>
 </main>
 
 <div id="toast" class="toast" role="status" hidden></div>
