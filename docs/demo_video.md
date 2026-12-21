@@ -20,7 +20,7 @@ real system stopping a real attack, in **2 to 3 minutes**.
 **Set up the screen**
 
 - Turn on Do Not Disturb and close anything private.
-- Double-click `SentinelAI.bat`. It opens a menu window and the dashboard in the browser.
+- Double-click `Nigehbaan.bat`. It opens a menu window and the dashboard in the browser.
   If the browser does not open, go to http://127.0.0.1:5000.
 - Put the dashboard on the left (about two thirds) and the menu on the right. Make the menu text
   bigger with `Ctrl` and `+`.
@@ -35,7 +35,7 @@ Speak slowly, or record without sound and add captions. Wait for the dashboard t
 
 | Time | Do this | The screen shows | Say this |
 |---|---|---|---|
-| 0:00 | Nothing | **All clear**, Engine running | "This is SentinelAI. A normal user is browsing our website, and nothing is blocked." |
+| 0:00 | Nothing | **All clear**, Engine running | "This is Nigehbaan. A normal user is browsing our website, and nothing is blocked." |
 | 0:15 | Click **Detect only**, then press `1` | **Port scan detected** | "An attacker scans the server for open ports. In detect-only mode we get an alert, but the attack is let through." |
 | 0:50 | Wait about 25 s for the scan to end. Click **Block**, then press `1` | **Port scan blocked** | "Now the same attack in block mode. The AI recognises it, and the attacker is cut off." |
 | 1:05 | Point at the blocked source, then the chart | Reasons, confidence, orange "dropped" line | "Here is why it was blocked, and how sure the AI is. Orange is traffic the firewall is dropping." |
@@ -43,7 +43,7 @@ Speak slowly, or record without sound and add captions. Wait for the dashboard t
 | 1:35 | Press `2` | **SYN flood blocked**, orange line rises | "A SYN flood tries to overload the server. It is blocked too." |
 | 1:55 | Press `3` | **Password guessing blocked** (can take a few seconds) | "Here someone is guessing passwords." |
 | 2:15 | Click **Unblock** | The source leaves the blocked list | "A person always has the last word and can release a computer." |
-| 2:25 | Scroll down to the list of alerts | All the attacks | "SentinelAI learned to recognise attacks from how they behave." |
+| 2:25 | Scroll down to the list of alerts | All the attacks | "Nigehbaan learned to recognise attacks from how they behave." |
 
 Then stop recording and press `q` in the menu.
 
@@ -57,7 +57,7 @@ correct. Press `6` first to stop the attack if you want the list to stay empty.
 - [ ] A detected attack, a blocked attack and the proof (`5`) are all visible
 - [ ] No private messages, tabs or notifications
 
-Name it `SentinelAI_Demo.mp4` and share it through the group drive, **not** GitHub (it is too large).
+Name it `Nigehbaan_Demo.mp4` and share it through the group drive, **not** GitHub (it is too large).
 Copy it onto the presentation laptop and play it once there. Then tick "Record the backup demo video" in
 [TEAM.md](../TEAM.md).
 

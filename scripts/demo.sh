@@ -1,6 +1,6 @@
 #!/bin/bash
 # The whole demo in one window: lab, IPS, dashboard, a normal user, and a menu
-# of attacks. On Windows, double-click SentinelAI.bat. On Ubuntu:
+# of attacks. On Windows, double-click Nigehbaan.bat. On Ubuntu:
 #
 #   sudo bash scripts/demo.sh
 cd "$(dirname "$0")/.." || exit 1
@@ -58,7 +58,7 @@ run_attack() {   # run_attack TEXT ARGUMENTS...
     echo "  $text started. Watch the dashboard."
 }
 
-echo "Starting SentinelAI, about 10 seconds..."
+echo "Starting Nigehbaan, about 10 seconds..."
 bash lab/lab.sh up >"$logs/lab" 2>&1 || problem "The lab" lab
 start ips bash lab/lab.sh exec ips $PY -m ips.main; groups+=("$last")
 start dashboard $PY -m dashboard.app; groups+=("$last")
@@ -77,7 +77,7 @@ groups+=("$last")
 while :; do
     cat <<MENU
 
-  SentinelAI is running: $URL   (a normal user is browsing)
+  Nigehbaan is running: $URL   (a normal user is browsing)
 
   1  Port scan             4  HTTP flood
   2  SYN flood             5  Proof: who can still open the website?

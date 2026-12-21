@@ -213,7 +213,7 @@ function describe(e) {
     case "unblock":
       return `${ipHtml(e.src)} released (${esc(e.reason === "expired" ? "time ran out" : e.reason)})`;
     case "mode":
-      if (e.started) return `SentinelAI started in <b>${e.mode === "block" ? "Block" : "Detect only"}</b> mode.`;
+      if (e.started) return `Nigehbaan started in <b>${e.mode === "block" ? "Block" : "Detect only"}</b> mode.`;
       return e.mode === "block" ? "Switched to <b>Block</b>: attackers are cut off."
         : "Switched to <b>Detect only</b>: attacks raise alerts but are let through.";
     case "error":
