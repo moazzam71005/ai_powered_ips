@@ -28,12 +28,15 @@ class State:
     def apply(self, event):
         kind = event.get("type")
         now = event.get("time", 0)
+        if event.get("started"):   # a new run: the file still holds the earlier ones
+            self.__init__()
         self.fake = self.fake or bool(event.get("fake"))
         if kind == "stats":
             self._stats(event, now)
             return
         if kind == "mode":
             self.mode = event.get("mode", self.mode)
+            self.first_alert.clear()   # time spent in detect-only mode is not a delay
         elif kind == "alert":
             self.totals["alerts"] += 1
             self.first_alert.setdefault(event.get("src"), now)

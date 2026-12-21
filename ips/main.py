@@ -104,7 +104,7 @@ def main():
     try:
         firewall.install()
         queue.bind(firewall.queue, runner.on_packet, max_len=8192, range=HEADER_BYTES)
-        events.write(time.time(), "mode", mode=engine.mode)
+        events.write(time.time(), "mode", mode=engine.mode, started=True)
         while True:
             if select.select([queue.get_fd()], [], [], CHECK_EVERY)[0]:
                 queue.run(block=False)

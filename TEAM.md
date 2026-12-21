@@ -48,7 +48,7 @@ How to use it, and the 32 recordings (`data/raw/`, listed in `manifest.csv`): [d
 
 ### Arshia: dashboard and measurements
 - [x] Dashboard: live traffic, alerts with reasons, blocked list, unblock button, mode switch
-- [ ] Build it on fake events first, then switch to real ones (fake done: `dashboard/fake_engine.py`)
+- [x] Build it on fake events first, then switch to real ones
 - [ ] Measure time to block, false positives, and throughput with and without the IPS
 - [ ] Charts of the results for the slides
 - [ ] Record the backup demo video
@@ -78,7 +78,7 @@ Example event:
 ```json
 {"time": 1767000000.0, "type": "block", "src": "10.0.1.10", "label": "portscan", "confidence": 0.97, "reasons": ["unique_ports", "unanswered_ratio"]}
 ```
-Event types: `stats` (every second), `alert`, `block`, `unblock`, `mode`, `error`
+Event types: `stats` (every second), `alert`, `block`, `unblock`, `mode` (with `"started": true` when the IPS starts), `error`
 
 Commands the engine accepts:
 ```json

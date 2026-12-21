@@ -55,6 +55,36 @@ def test_fake_flag_and_mode():
     assert state.snapshot(1)["mode"] == "detect" and state.snapshot(1)["fake"]
 
 
+def test_page_starts_fresh_when_the_ips_starts_again():
+    state = State()
+    state.apply({"time": 1, "type": "block", "src": ATTACKER, "label": "synflood", "seconds": 60})
+    state.apply(stats(2, blocked={ATTACKER: 59.0}))
+    state.apply({"time": 500, "type": "mode", "mode": "detect", "started": True})
+    snap = state.snapshot(500)
+    assert snap["mode"] == "detect" and snap["blocked"] == [] and snap["history"] == []
+    assert snap["totals"]["blocks"] == 0
+    assert [e["type"] for e in snap["timeline"]] == ["mode"]
+    state.apply({"time": 501, "type": "mode", "mode": "block"})   # the switch keeps everything
+    assert len(state.snapshot(501)["timeline"]) == 2
+
+
+def test_time_in_detect_mode_does_not_count_as_delay():
+    state = State()
+    state.apply({"time": 1, "type": "alert", "src": ATTACKER, "label": "portscan"})
+    state.apply({"time": 10, "type": "mode", "mode": "block"})
+    state.apply({"time": 12, "type": "alert", "src": ATTACKER, "label": "synflood"})
+    state.apply({"time": 12.5, "type": "block", "src": ATTACKER, "label": "synflood", "seconds": 60})
+    assert state.snapshot(13)["timeline"][0]["after_alert"] == 0.5
+
+
+def test_every_model_feature_has_words_on_the_page():
+    from pathlib import Path
+    from ips.features import FEATURES
+    script = (Path(__file__).parents[1] / "dashboard/static/app.js").read_text(encoding="utf-8")
+    words = script.split("const REASONS = {")[1].split("};")[0]
+    assert [name for name in FEATURES if f"  {name}:" not in words] == []
+
+
 def test_tail_reads_only_complete_lines_and_notices_a_cleared_file(tmp_path):
     path = tmp_path / "events.jsonl"
     tail = Tail(str(path))

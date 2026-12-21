@@ -7,19 +7,26 @@ const RECENT_ALERT_S = 6;   // an alert this recent keeps the banner on "detecte
 
 const ATTACKS = {
   normal: "Normal", portscan: "Port scan", synflood: "SYN flood",
-  bruteforce: "Brute force", httpflood: "HTTP flood", manual: "Manual block",
+  bruteforce: "Password guessing", httpflood: "HTTP flood", manual: "Manual block",
 };
-// Feature names from the model, in words the audience understands.
+// The features in ips/features.py, in words the audience understands. The model
+// only says which feature mattered, not whether it was high or low.
 const REASONS = {
-  unique_ports: "many different ports",
-  unanswered_ratio: "connections left unanswered",
-  rst_ratio: "many resets",
-  syn_ratio: "mostly SYN packets",
-  syn_rate: "high SYN rate",
-  ack_ratio: "few ACKs",
-  new_conn_rate: "many new connections",
-  pps: "high packet rate",
-  bps: "high byte rate",
+  packet_rate: "packets per second",
+  byte_rate: "data sent per second",
+  reply_byte_rate: "data received back",
+  size_mean: "average packet size",
+  size_std: "variety of packet sizes",
+  syn_rate: "new connection attempts",
+  syn_ratio: "share of SYN packets",
+  ack_ratio: "share of ACK packets",
+  rst_ratio: "refused connections",
+  unique_ports: "number of ports tried",
+  unanswered_ratio: "unanswered connections",
+  gap_mean: "time between packets",
+  gap_std: "rhythm of packets",
+  tcp_ratio: "share of TCP traffic",
+  udp_ratio: "share of UDP traffic",
   manual: "blocked by hand",
 };
 const ICON = {
@@ -39,6 +46,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const attackName = (label) => ATTACKS[label] || label || "unknown";
 const reasonName = (r) => REASONS[r] || String(r).replace(/_/g, " ");
+// A block by hand is not a decision of the model, so it has no confidence.
+const surePercent = (e) => (e.confidence == null || e.label === "manual" ? null : Math.round(e.confidence * 100));
 const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
 const ipHtml = (ip) => `<span class="ip">${esc(ip)}</span>`;
 const chips = (reasons) => (reasons || []).map((r) => `<span class="chip">${esc(reasonName(r))}</span>`).join("");
@@ -73,6 +82,10 @@ async function poll() {
 
 async function send(command, okText) {
   if (busy) return;
+  if (!state?.online) {   // the engine ignores commands sent while it was off
+    toast("The IPS engine is not running", true);
+    return;
+  }
   busy = true;
   try {
     const response = await fetch("/api/command", {
@@ -144,7 +157,7 @@ function renderHero(s) {
     level = "blocked";
     title = newest.label === "manual" ? "Address blocked by hand" : `${attackName(newest.label)} blocked`;
     sub = `${ipHtml(newest.src)} is cut off` +
-      (newest.confidence != null ? `, ${Math.round(newest.confidence * 100)}% confidence` : "") +
+      (surePercent(newest) != null ? `, ${surePercent(newest)}% confidence` : "") +
       (s.blocked.length > 1 ? ` · ${s.blocked.length} sources blocked in total` : "");
   } else if (recentAlert) {
     level = "detected";
@@ -173,7 +186,7 @@ function renderBlocked(s) {
   $("blocked").innerHTML = s.blocked.map((b) => {
     const total = b.seconds || Math.max(b.remaining, 1);
     const left = Math.max(0, Math.min(100, (b.remaining / total) * 100));
-    const confidence = b.confidence != null ? ` · ${Math.round(b.confidence * 100)}% confidence` : "";
+    const confidence = surePercent(b) != null ? ` · ${surePercent(b)}% confidence` : "";
     return `<li class="item">
       <div class="b-top">
         ${ipHtml(b.src)}
@@ -188,7 +201,7 @@ function renderBlocked(s) {
 }
 
 function describe(e) {
-  const sure = e.confidence != null ? ` · ${Math.round(e.confidence * 100)}%` : "";
+  const sure = surePercent(e) != null ? ` · ${surePercent(e)}%` : "";
   const reasons = (e.reasons || []).length ? `<div>${chips(e.reasons)}</div>` : "";
   switch (e.type) {
     case "alert":
@@ -200,6 +213,7 @@ function describe(e) {
     case "unblock":
       return `${ipHtml(e.src)} released (${esc(e.reason === "expired" ? "time ran out" : e.reason)})`;
     case "mode":
+      if (e.started) return `SentinelAI started in <b>${e.mode === "block" ? "Block" : "Detect only"}</b> mode.`;
       return e.mode === "block" ? "Switched to <b>Block</b>: attackers are cut off."
         : "Switched to <b>Detect only</b>: attacks raise alerts but are let through.";
     case "error":

@@ -78,7 +78,7 @@ def create_app(data):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="AI-powered IPS dashboard")
+    parser = argparse.ArgumentParser(description="SentinelAI dashboard")
     parser.add_argument("--data", default="data", help="folder with events.jsonl and commands.jsonl")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5000)

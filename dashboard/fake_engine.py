@@ -167,7 +167,7 @@ def main():
     print(f"Writing simulated events to {events_path} (Ctrl+C to stop)")
     print(f"Scenario every {CYCLE:.0f} s: port scan at 12 s, SYN flood at 40 s, heavy download at 70 s")
     start = time.time()
-    events.write(start, "mode", mode=engine.mode)
+    events.write(start, "mode", mode=engine.mode, started=True)
     try:
         while True:
             now = time.time()

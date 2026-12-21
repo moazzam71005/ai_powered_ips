@@ -28,9 +28,13 @@ the detector and the firewall are made up. The page shows a yellow
 
 ## 2. With the real IPS (Ubuntu, in the lab)
 
+`data/model.joblib` (Hassan's model) must be in place. From the project folder:
+
 ```bash
-sudo /opt/aips-venv/bin/python -m ips.main --detector rules      # Moazzam's engine
-sudo /opt/aips-venv/bin/python -m dashboard.app                  # reads data/
+sudo bash lab/lab.sh up                                                        # once
+sudo bash lab/lab.sh exec ips /opt/aips-venv/bin/python -m ips.main            # terminal 1: the IPS
+sudo /opt/aips-venv/bin/python -m dashboard.app                                # terminal 2: reads data/
+sudo bash attacks/demo.sh scan                                                 # terminal 3: attack
 ```
 
 Then open http://127.0.0.1:5000 in the Windows browser (WSL forwards localhost).
@@ -54,8 +58,10 @@ What the screen shows:
 | "0.25 s after the first alert" | time between the first `alert` and the `block` for that source |
 
 Feature names in the reasons are translated to plain words in
-`dashboard/static/app.js` (`REASONS`). When Hassan's final feature names are
-known, add them there; unknown names are shown with `_` replaced by spaces.
+`dashboard/static/app.js` (`REASONS`). Unknown names are shown with `_`
+replaced by spaces.
+
+`data/events.jsonl` keeps every run. The page starts fresh each time the IPS starts.
 
 ## 3. Measurements (Ubuntu, root)
 
