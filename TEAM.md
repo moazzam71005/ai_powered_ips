@@ -16,31 +16,33 @@ Owning an area means making sure it works and being able to explain it. Asking o
 ## Tasks
 
 ### Moazzam: IPS engine
-- [ ] Capture packets with NFQUEUE and accept or drop them
-- [ ] Blocklist: block for 60 s, auto-unblock, whitelist
-- [ ] "Detect only" and "block" modes
-- [ ] Load the model and block after two high-confidence results in a row
-- [ ] Write events for the dashboard
+- [x] Capture packets with NFQUEUE and accept or drop them
+- [x] Blocklist: block for 60 s, auto-unblock, whitelist
+- [x] "Detect only" and "block" modes
+- [ ] Load the model and block after two high-confidence results in a row (code ready, waiting for the trained model)
+- [x] Write events for the dashboard
 - [ ] Connect everyone's parts and keep `main` working
 
 **Done when:** a live port scan is blocked automatically and the normal user is not.
 
 ### Ahmad: lab and attacks
-- [ ] Script to create and remove the virtual network (attacker, normal user, IPS, server)
-- [ ] Web server and SSH login target inside the lab
-- [ ] Attack scripts: port scan, SYN flood, brute force, HTTP flood
-- [ ] Normal traffic script: browsing, large downloads, fast clicking
-- [ ] Record several separate sessions of each type, labelled
+- [x] Script to create and remove the virtual network (attacker, normal user, IPS, server)
+- [x] Web server and SSH login target inside the lab
+- [x] Attack scripts: port scan, SYN flood, brute force, HTTP flood
+- [x] Normal traffic script: browsing, large downloads, fast clicking
+- [x] Record several separate sessions of each type, labelled
 
 **Done when:** one command starts the lab, and labelled recordings exist for normal traffic and all 4 attacks.
 
+How to use it, and the 32 recordings (`data/raw/`, listed in `manifest.csv`): [docs/lab_and_attacks.md](docs/lab_and_attacks.md). Start the lab with `sudo bash lab/lab.sh up`.
+
 ### Hassan: features and model
-- [ ] Feature extractor (about 15 features per source) with tests
-- [ ] Turn Ahmad's recordings into a training CSV
-- [ ] Train the Random Forest, with train and test split by recording session
-- [ ] Evaluate: precision, recall, F1, confusion matrix, false positive rate
-- [ ] Compare with a simple fixed-threshold rule
-- [ ] Separate experiment on CICIDS2017
+- [x] Feature extractor (about 15 features per source) with tests
+- [x] Turn Ahmad's recordings into a training CSV
+- [x] Train the Random Forest, with train and test split by recording session
+- [x] Evaluate: precision, recall, F1, confusion matrix, false positive rate
+- [x] Compare with a simple fixed-threshold rule
+- [x] Separate experiment on CICIDS2017
 
 **Done when:** `model.joblib` is saved, with plots and an honest metrics table.
 
@@ -76,7 +78,42 @@ Example event:
 ```json
 {"time": 1767000000.0, "type": "block", "src": "10.0.1.10", "label": "portscan", "confidence": 0.97, "reasons": ["unique_ports", "unanswered_ratio"]}
 ```
-Event types: `stats`, `alert`, `block`, `unblock`, `mode`
+Event types: `stats` (every second), `alert`, `block`, `unblock`, `mode`, `error`
+
+Commands the engine accepts:
+```json
+{"cmd": "mode", "mode": "detect"}
+{"cmd": "mode", "mode": "block"}
+{"cmd": "block", "src": "10.0.1.10"}
+{"cmd": "unblock", "src": "10.0.1.10"}
+```
+
+**For Hassan:**
+- `packet` is the `Packet` in `ips/packet.py`: `time, src, dst, proto, sport, dport, flags, size`. Use its `parse()` on the recordings too, so training and live features match.
+- `update` also receives the server's replies, so unanswered connections can be counted.
+- Forget old sources in `update`. A flood with fake addresses would otherwise fill the memory.
+- `model.joblib` holds `{"model": ..., "features": [...], "baseline": {...}}`. `baseline` is optional: the typical value of each feature for normal traffic. It makes the "reasons" specific to each attack.
+
+**Running the engine** (Ubuntu, from the project folder):
+```bash
+sudo bash scripts/setup_ubuntu.sh     # once
+sudo bash scripts/test.sh             # all tests
+sudo /opt/aips-venv/bin/python -m ips.main --detector rules   # inside the lab's IPS machine
+```
+`--detector rules` uses fixed thresholds, not AI. It is for working before the model exists, and is the baseline to compare the AI with.
+
+**For Ahmad, when recording:**
+- Record on the IPS machine, on the one interface that leads to the server: `tcpdump -i <interface> -s 128 -w data/raw/portscan_01.pcap`. Not `-i any`, which captures each packet more than once. Save as pcap, not pcapng.
+- Make at least 4 separate recordings of each type, with different speeds and options. About 30% of them are kept for testing only.
+- In an attack recording, every source except the normal user (10.0.1.20) counts as the attacker. So the attacker must do nothing but attack, and the normal user may browse at the same time.
+
+**Training the model** (Ubuntu, so that the model loads in the IPS; run `setup_ubuntu.sh` again first, it now installs pandas and matplotlib):
+```bash
+/opt/aips-venv/bin/python -m ml.dataset   # data/raw/*.pcap -> data/dataset.csv
+/opt/aips-venv/bin/python -m ml.train     # -> data/model.joblib, and docs/results/live_*
+/opt/aips-venv/bin/python -m ml.cicids    # data/cicids2017/*.csv -> docs/results/cicids2017_*
+```
+After any change to `ips/features.py`, run the first two again.
 
 ## Order of work
 
