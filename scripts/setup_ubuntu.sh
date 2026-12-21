@@ -4,7 +4,7 @@ set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends nftables iproute2 iputils-ping curl tcpdump nmap \
-    python3-sklearn python3-joblib python3-pytest python3-venv python3-dev gcc libc6-dev \
+    python3-sklearn python3-joblib python3-pytest python3-flask python3-matplotlib python3-venv python3-dev iperf3 gcc libc6-dev \
     libnetfilter-queue-dev libnfnetlink-dev
 python3 -m venv --system-site-packages /opt/aips-venv
 /opt/aips-venv/bin/pip install -q NetfilterQueue==1.1.0
