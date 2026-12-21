@@ -142,7 +142,7 @@ function renderHero(s) {
   } else if (s.blocked.length) {
     const newest = [...s.blocked].sort((a, b) => (b.since || 0) - (a.since || 0))[0];
     level = "blocked";
-    title = `${attackName(newest.label)} blocked`;
+    title = newest.label === "manual" ? "Address blocked by hand" : `${attackName(newest.label)} blocked`;
     sub = `${ipHtml(newest.src)} is cut off` +
       (newest.confidence != null ? `, ${Math.round(newest.confidence * 100)}% confidence` : "") +
       (s.blocked.length > 1 ? ` · ${s.blocked.length} sources blocked in total` : "");
@@ -370,6 +370,11 @@ $("blocked").addEventListener("click", (ev) => {
 $("manual").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const ip = $("manual-ip").value.trim();
+  // The server checks too; this just answers faster.
+  if (!/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(ip)) {
+    toast(`"${ip}" is not a valid IPv4 address`, true);
+    return;
+  }
   send({ cmd: "block", src: ip }, `Blocking ${ip}`);
   $("manual-ip").value = "";
 });
