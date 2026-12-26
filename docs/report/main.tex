@@ -1,0 +1,577 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==============================================================
+% Fill these in before submitting
+\newcommand{\coursename}{Information Security}
+\newcommand{\instructor}{Dr. Muhammad Ashraf}
+\newcommand{\university}{National University of Sciences and Technology (NUST)}
+\newcommand{\submissiondate}{December 2026}
+% ==============================================================
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[numbers]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{nblue}{HTML}{1F6FD1}
+\definecolor{ngrey}{HTML}{5B5B5B}
+\definecolor{nlight}{HTML}{EEF4FC}
+
+\lstset{basicstyle=\ttfamily\small, frame=single, rulecolor=\color{ngrey!40},
+        backgroundcolor=\color{nlight!60}, xleftmargin=1em, xrightmargin=1em,
+        aboveskip=1em, belowskip=1em, columns=fullflexible, keepspaces=true}
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ===================== Title page =====================
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\large \university\par}
+\vspace{0.4cm}
+{\large \coursename\par}
+\vspace{2.2cm}
+{\Huge\bfseries Nigehbaan\par}
+\vspace{0.4cm}
+{\Large An AI-Powered Intrusion Prevention System\par}
+\vspace{0.6cm}
+{\large Semester Project Report\par}
+\vspace{2.2cm}
+\begin{tabular}{lr}
+\toprule
+\textbf{Group member} & \textbf{CMS ID} \\
+\midrule
+Muhammad Moazzam Imran & 458723 \\
+Ahmad Shahmeer & 475027 \\
+Muhammad Hassan Jawad & 469943 \\
+Arshia Yaser & 459949 \\
+\bottomrule
+\end{tabular}
+\vfill
+{\large Submitted to: \instructor\par}
+\vspace{0.3cm}
+{\large \submissiondate\par}
+\end{titlepage}
+
+% ===================== Abstract =====================
+\begin{abstract}
+\noindent Most intrusion prevention systems in use today look for known attack signatures. That works well for attacks someone has already described, but a new tool or a small change in an attack can slip past. This report describes Nigehbaan, an intrusion prevention system we built that judges each computer on the network by how it behaves. For every source address it computes 15 measurements over a two-second window, such as its packet rate, how many ports it has tried and how many of its connection attempts went unanswered. A Random Forest model trained on traffic recorded in our own virtual lab scores every active source four times a second. When the model is at least 80\% sure that a source is attacking in two checks in a row, the Linux kernel firewall blocks that source for 60 seconds. We tested the system against four attack types (port scan, SYN flood, password guessing and HTTP flood) in 24 variations. It blocked 23 of them, usually in about one second, and never blocked the normal user who was browsing at the same time. On recordings it had never seen, the model missed 7.5\% of attack checks, compared with 69.5\% for a fixed-rule baseline, and raised no false alarms on normal traffic. The main weaknesses are speed (198~Mb/s through the system against 7,897~Mb/s without it), a missed UDP port scan, and the fact that the model has only learned one lab network.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ===================== 1 Introduction =====================
+\section{Introduction}
+
+\subsection{The problem}
+Any server connected to a network gets probed. Port scans look for open services, SYN floods try to use up a server's connection table, password guessing tries one login after another, and HTTP floods send more valid requests than the server can answer. A firewall with fixed rules cannot tell these apart from normal use, and a person cannot watch the traffic all day.
+
+An intrusion detection system (IDS) watches traffic and raises alerts. An intrusion prevention system (IPS) goes one step further and blocks the attack itself \citep{denning1987}. Well-known tools such as Snort \citep{roesch1999} and Suricata \citep{suricata} mostly do this by matching traffic against signatures: patterns written for attacks that are already known. Signatures are precise, but they only cover what is on the list. An attack that uses a different tool, or the same attack with different settings, may not match.
+
+\subsection{Our approach}
+We took a different question as our starting point. Instead of asking ``have I seen this attack before?'', Nigehbaan asks ``is this how a normal user behaves?''. A computer that tries hundreds of ports in two seconds is not browsing a website, whatever tool it is using. Nigehbaan (Urdu for guardian) measures how each source behaves, lets a machine learning model decide whether that behaviour is an attack, and blocks attackers in the Linux kernel within about a second.
+
+\subsection{Objectives}
+\begin{enumerate}
+  \item Build a working IPS that inspects forwarded traffic and blocks attacking sources automatically.
+  \item Detect four common network attacks from behaviour alone: port scan, SYN flood, password guessing and HTTP flood.
+  \item Keep normal users unaffected, including heavy but legitimate traffic such as large downloads.
+  \item Explain each decision, and keep a person in control through a live dashboard.
+  \item Measure the result honestly: detection quality, time to block, false alarms and throughput.
+\end{enumerate}
+
+\subsection{Scope}
+The project covers IPv4 traffic (TCP, UDP and ICMP) in a virtual lab running on one laptop. It does not inspect message content, so attacks that live inside the payload, such as SQL injection or malware, are out of scope. IPv6, encrypted traffic and deployment on a real network are also outside this semester's work.
+
+% ===================== 2 Background =====================
+\section{Background and related work}
+
+\paragraph{Signature-based detection.} Snort \citep{roesch1999} introduced lightweight, rule-based network intrusion detection, and Suricata \citep{suricata} continues the approach with multi-threading. Rules can inspect packet content and are very precise for the attacks they describe, but someone has to write and update them, and they do not catch what they do not describe.
+
+\paragraph{Anomaly and behaviour-based detection.} Denning's intrusion detection model \citep{denning1987} already proposed spotting attacks as departures from normal behaviour. Machine learning makes this practical, but Sommer and Paxson \citep{sommer2010} warn that it is easy to get impressive numbers in the lab that do not hold in practice, for example when test data is too similar to training data. We kept that warning in mind throughout the evaluation (Section~\ref{sec:results}).
+
+\paragraph{Random Forests.} A Random Forest \citep{breiman2001} trains many decision trees on random parts of the data and lets them vote. It handles tabular data well, needs no GPU, and shows which features it relies on. We used the scikit-learn implementation \citep{pedregosa2011}.
+
+\paragraph{CICIDS2017.} CICIDS2017 \citep{sharafaldin2018} is a widely used public dataset of labelled network flows. Later work found duplicated and mislabelled flows in it \citep{engelen2021}, which is one reason we report two different test sets for it in Section~\ref{sec:cicids}.
+
+\paragraph{SYN floods.} A SYN flood sends many connection requests and never completes them, so the server keeps half-open connections until it runs out of room \citep{rfc4987}.
+
+% ===================== 3 System design =====================
+\section{System design}
+
+\subsection{Architecture}
+Everything runs on one laptop: Windows~11 with Ubuntu~24.04 in WSL2. The network is made of four Linux network namespaces. Each namespace has its own network stack, so it behaves like a separate computer while using far less memory than a virtual machine. Figure~\ref{fig:topology} shows the layout.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=nblue, very thick, rounded corners=4pt, fill=nlight, minimum width=3.2cm, minimum height=1.25cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=3mm]}, very thick, draw=ngrey}]
+  \node[box] (att) {\textbf{Attacker}\\10.0.1.10};
+  \node[box, below=0.8cm of att] (usr) {\textbf{Normal user}\\10.0.1.20};
+  \node[box, right=2.1cm of $(att)!0.5!(usr)$, minimum height=2.1cm, minimum width=3.6cm] (ips) {\textbf{IPS machine}\\bridge 10.0.1.1\\runs Nigehbaan};
+  \node[box, right=2.1cm of ips] (srv) {\textbf{Server}\\10.0.2.10\\web, SSH, UDP};
+  \draw[arr] (att.east) -- (ips.west |- att.east);
+  \draw[arr] (usr.east) -- (ips.west |- usr.east);
+  \draw[arr] (ips) -- (srv);
+  \node[below=0.4cm of ips, font=\small, text=ngrey, align=center] {all traffic to the server\\is forwarded through here};
+\end{tikzpicture}
+\caption{The virtual lab. The attacker and the normal user share one network, and everything they send to the server is forwarded by the IPS machine.}
+\label{fig:topology}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l Y l@{}}
+\toprule
+\textbf{Component} & \textbf{Role} & \textbf{Code} \\
+\midrule
+Kernel firewall & nftables table that drops blocked sources and queues the rest & \texttt{ips/firewall.py} \\
+Engine & Receives packets, keeps per-source state, decides and blocks & \texttt{ips/engine.py} \\
+Feature extractor & Turns the last two seconds of each source into 15 numbers & \texttt{ips/features.py} \\
+Detector & Random Forest model, or fixed rules as a baseline & \texttt{ips/detector.py} \\
+Dashboard & Live web view with controls & \texttt{dashboard/} \\
+Lab & Builds the four namespaces and server services & \texttt{lab/} \\
+Attacks & 24 attack variations and normal traffic & \texttt{attacks/} \\
+Training & Turns recordings into a dataset and a model & \texttt{ml/} \\
+\bottomrule
+\end{tabularx}
+\caption{Main components.}
+\end{table}
+
+\subsection{The path of a packet}
+When the engine starts, it installs this nftables configuration on the IPS machine:
+
+\begin{lstlisting}
+table ip aips {
+    set blocked { type ipv4_addr; flags timeout; }
+    counter dropped { }
+    chain forward {
+        type filter hook forward priority 0; policy accept;
+        ip saddr @blocked counter name dropped drop
+        queue flags bypass to 0
+    }
+}
+\end{lstlisting}
+
+A forwarded packet then goes through these steps:
+\begin{enumerate}
+  \item \textbf{Filter.} If its source is in the \texttt{blocked} set, the kernel drops it and counts it. It never reaches our program.
+  \item \textbf{Queue.} Otherwise NFQUEUE passes the first 128 bytes of the packet (its headers) to the engine.
+  \item \textbf{Accept.} The engine parses the headers and accepts the packet straight away.
+  \item \textbf{Measure.} The packet is added to its source's two-second history.
+  \item \textbf{Score.} Every 0.25 seconds the model scores every source seen in the last second.
+  \item \textbf{Block.} A source judged to be attacking twice in a row is added to the \texttt{blocked} set with a 60-second timeout.
+\end{enumerate}
+
+Four design decisions follow from this:
+\begin{itemize}
+  \item \textbf{Accept first, analyse afterwards.} Blocking happens per source in the kernel, so holding packets back while we analyse them would only add delay. The cost is that the first packets of an attack get through. We measure this as the time to block.
+  \item \textbf{Blocked traffic is dropped before it reaches Python.} A flood from a blocked attacker costs us almost nothing.
+  \item \textbf{Blocks expire in the kernel.} Each entry in the set has its own timeout, so a block ends on time even if the engine crashes.
+  \item \textbf{Fail-open.} The \texttt{bypass} flag lets traffic through when no program is reading the queue. If Nigehbaan stops, the server stays reachable. We chose availability over protection.
+\end{itemize}
+
+\subsection{The engine and the decision rule}
+The engine is a single Python process running as root in the IPS namespace. Besides handling packets, it runs a periodic step at least every 0.25 seconds. In this step it reads commands from the dashboard, expires old blocks, scores active sources, and once a second writes a statistics event. During a flood the queue never empties, so this step also runs from inside the packet handler.
+
+The model returns a probability for each of five classes: normal, portscan, synflood, bruteforce and httpflood. The engine takes the \emph{chance of an attack} to be $1 - P(\text{normal})$, and the label to be the most likely attack class. This matters when the model is sure that a source is attacking but cannot decide which attack it is. Judging only the top class would let such a source through.
+
+A check where the chance of an attack is at least 0.8 counts as a \emph{strike}. Two strikes in a row lead to a block, and a normal result resets the count. A single odd reading therefore never blocks anyone. In detect-only mode the engine writes alerts but blocks nothing. Our own server network (\texttt{10.0.2.0/24}) and any whitelisted address are never blocked, not even by hand. Table~\ref{tab:config} lists the settings.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+\textbf{Setting} & \textbf{Value} & \textbf{Meaning} \\
+\midrule
+Threshold & 0.8 & minimum chance of an attack that counts as a strike \\
+Strikes & 2 & strikes in a row before a block \\
+Block length & 60 s & how long a source stays blocked \\
+Check interval & 0.25 s & sources are scored four times a second \\
+Active window & 1 s & only sources seen this recently are scored \\
+Sources per check & 200 & busiest sources scored, so a spoofed flood cannot overload it \\
+\bottomrule
+\end{tabular}
+\caption{Engine settings.}
+\label{tab:config}
+\end{table}
+
+% ===================== 4 Features and model =====================
+\section{Features and the AI model}
+
+\subsection{The 15 features}
+For each source address, the extractor keeps the packets it sent and the packets it received over a sliding two-second window. To keep memory bounded during a flood, it stores at most 5,000 packets per source and direction. Table~\ref{tab:features} lists the features. The source address itself is never a feature, so the model cannot simply learn that one address is bad. The same code computes the features live and from the training recordings, so the model sees exactly the same numbers in both places.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Feature} & \textbf{Meaning} & \textbf{Useful against} \\
+\midrule
+\texttt{packet\_rate}, \texttt{byte\_rate} & packets and bytes sent per second & floods \\
+\texttt{reply\_byte\_rate} & bytes received per second & tells real downloads from attacks \\
+\texttt{size\_mean}, \texttt{size\_std} & average and spread of packet size & tool traffic is very uniform \\
+\texttt{syn\_rate} & connection attempts per second & SYN floods, scans \\
+\texttt{syn\_ratio}, \texttt{ack\_ratio}, \texttt{rst\_ratio} & share of sent packets with each TCP flag & floods and scans rarely acknowledge data \\
+\texttt{unique\_ports} & different destination ports & port scans \\
+\texttt{unanswered\_ratio} & connection attempts with no reply & scans of closed ports, floods \\
+\texttt{gap\_mean}, \texttt{gap\_std} & time between packets and its spread & machine rhythm against human pauses \\
+\texttt{tcp\_ratio}, \texttt{udp\_ratio} & protocol mix & UDP activity \\
+\bottomrule
+\end{tabularx}
+\caption{Features, computed per source over the last two seconds.}
+\label{tab:features}
+\end{table}
+
+\subsection{Why a Random Forest}
+We used a Random Forest with 100 trees, a minimum of five samples per leaf, and balanced class weights so that the large normal class does not dominate. We chose it over deep learning for four reasons. It is fast enough to score every active source four times a second on an ordinary processor. It works with the amount of data we could record in a semester. It shows which features it relies on. And our features are a small table of numbers, which is the kind of data tree ensembles handle well.
+
+\subsection{Training data and method}
+Ahmad recorded 32 labelled sessions in the lab with tcpdump: 8 of normal traffic and 6 of each attack, using the variations in Section~\ref{sec:lab}. Each recording is replayed through the feature extractor, which produces one row per source every 0.25 seconds, exactly as the live engine would.
+
+We split the data by \emph{recording}, not by row. Rows from the same recording, a quarter of a second apart, are almost identical. If some went into training and their neighbours into testing, the test would mostly measure memory, and the score would look far better than it is \citep{sommer2010}. Eleven whole recordings (two of each attack and three normal ones) were held out for testing.
+
+The saved model file contains the trained forest, the ordered feature names and a \emph{baseline}: the median value of each feature in normal traffic.
+
+\subsection{Explaining each decision}
+When a source is judged to be attacking, the detector replaces one feature at a time with its normal baseline value and scores the source again. The features whose replacement lowers the chance of an attack the most are reported as the reasons for that decision, and the top three are shown on the dashboard. This explains the decision for that source at that moment, rather than the model in general. Figure~\ref{fig:features} shows which features matter most to the model overall.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/live_features.png}
+\caption{Feature importance in the live model. Packet size, the number of ports tried and the sending rate carry the most weight.}
+\label{fig:features}
+\end{figure}
+
+\subsection{A fixed-rule baseline}
+To check whether the model adds anything, the engine can also run with two hand-written rules over the same two-second window. A source that sends SYNs to at least 50 different ports is a port scan. A source that sends at least 400 SYNs with fewer than 10\% ACKs is a SYN flood. These rules know nothing about the other two attacks.
+
+% ===================== 5 Lab =====================
+\section{The lab and the attacks}
+\label{sec:lab}
+
+A single command (\texttt{lab/lab.sh up}) builds the four namespaces, the bridge and the routes, and starts three services on the server: a small website with a login form and a search page, an SSH server written with paramiko, and a UDP echo service.
+
+\subsection{Attacks}
+All attacks use the same real tools an attacker would use. Each attack has six variations, so that the model learns the attack rather than one tool setting.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Attack} & \textbf{Tool} & \textbf{Variations} \\
+\midrule
+Port scan & nmap & default SYN scan of 1,024 ports; all 65,535 ports at 3,000 packets/s; slow scan at 60 packets/s; full TCP connect scan; Xmas scan with no SYN packets; UDP scan \\
+SYN flood & hping3, nping & 500, 2,000 and 8,000 SYNs/s; flood of a closed port; half-open connections; nping at 5,000 SYNs/s \\
+Password guessing & hydra & SSH with 1, 4 and 16 parallel tasks; 10 user names with 2,000 passwords; a run that finds the password; the web login form \\
+HTTP flood & ApacheBench & 10, 50 and 200 clients; keep-alive connections; the search page; an inner page \\
+\bottomrule
+\end{tabularx}
+\caption{The 24 attack variations.}
+\end{table}
+
+\subsection{Normal traffic}
+The normal user browses pages with their images and pauses to read, clicks quickly, downloads large files, runs several downloads at once, pings and sends UDP messages. We included the hard cases on purpose, so that a heavy download would not be mistaken for a flood.
+
+\subsection{Keeping the attacks inside the lab}
+Every attack script checks that it is running in the lab's attacker namespace and that its target is a lab address. It refuses anything else, including real networks. Attack tools were never pointed at university, home or other networks.
+
+% ===================== 6 Dashboard =====================
+\section{The dashboard}
+
+The engine and the dashboard communicate through two files with one JSON object per line. The engine appends events (statistics every second, alerts, blocks, unblocks, mode changes and errors) to \texttt{data/events.jsonl}, for example:
+
+\begin{lstlisting}
+{"time": 1767000000.0, "type": "block", "src": "10.0.1.10",
+ "label": "portscan", "confidence": 0.97, "seconds": 60,
+ "reasons": ["unique_ports", "unanswered_ratio"]}
+\end{lstlisting}
+
+The dashboard appends commands to \texttt{data/commands.jsonl}, such as \texttt{\{"cmd": "unblock", "src": "10.0.1.10"\}}. Either program can be restarted without the other, and each can be tested on its own.
+
+The dashboard (Figure~\ref{fig:dashboard}) is a Flask application with a plain HTML and JavaScript page, so it works without internet access. It shows the current state in one sentence, live numbers, a two-minute traffic chart with block markers, the blocked sources with confidence, reasons and a countdown, and a timeline of alerts. An operator can unblock a source, block an address by hand, and switch between detect-only and block mode. It listens only on 127.0.0.1, because anyone who can open it can release an attacker.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/dashboard.png}
+\caption{The dashboard during a real SYN flood in the lab. The attacker has been blocked with the reasons shown, and the orange line shows packets dropped by the firewall.}
+\label{fig:dashboard}
+\end{figure}
+
+% ===================== 7 Main features =====================
+\section{Main features}
+
+\begin{itemize}
+  \item \textbf{Learns behaviour.} No signature list to keep up to date. The model judges how a source behaves, whatever tool it uses.
+  \item \textbf{Blocks automatically.} Attackers are cut off in the Linux kernel, usually within about a second.
+  \item \textbf{Gives reasons.} Every block comes with the measurements that drove the decision.
+  \item \textbf{Live dashboard.} Traffic, alerts and blocks on one screen.
+  \item \textbf{People stay in control.} Operators can unblock, block by hand, whitelist trusted computers or switch to detect-only mode.
+  \item \textbf{Fails safely.} Blocks expire on their own, and if Nigehbaan stops, normal traffic keeps flowing.
+  \item \textbf{One-click demo.} A launcher starts the lab, the IPS, the dashboard and a normal user, and offers a menu of attacks.
+\end{itemize}
+
+% ===================== 8 Results =====================
+\section{Evaluation and results}
+\label{sec:results}
+
+\subsection{Live test against the running system}
+We ran each of the 24 attack variations once against the full system using the live model, with the normal user browsing at the same time. Nigehbaan blocked 23 of the 24. The one it missed was the UDP port scan, which did not even raise an alert. Web-login password guessing was blocked, but labelled as an HTTP flood. In four further runs with only normal traffic, nobody was blocked, and the normal user was never blocked in any run.
+
+Blocks came between 0.4 and 3.3 seconds after the attack started. Figure~\ref{fig:ttb} shows the median for each attack.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, width=0.75\textwidth, height=5.2cm,
+  xmin=0, xmax=1.65, bar width=11pt,
+  symbolic y coords={SYN flood,HTTP flood,Port scan,Password guessing},
+  ytick=data, y dir=reverse,
+  xlabel={Median seconds from attack start to block},
+  nodes near coords, nodes near coords align={horizontal},
+  every node near coord/.append style={font=\small, /pgf/number format/fixed, /pgf/number format/precision=2},
+  axis lines*=left, xmajorgrids, grid style={ngrey!25},
+  tick label style={font=\small}, label style={font=\small}]
+\addplot[fill=nblue, draw=nblue] coordinates {(0.49,SYN flood) (0.85,HTTP flood) (1.20,Port scan) (1.34,Password guessing)};
+\end{axis}
+\end{tikzpicture}
+\caption{Median time to block, one run per variation.}
+\label{fig:ttb}
+\end{figure}
+
+\subsection{The model on recordings it had never seen}
+Table~\ref{tab:live} compares the model with the fixed rules on the 11 held-out recordings. Each row is one check of one source, as the engine sees it.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Method} & \textbf{Accuracy} & \textbf{False positive rate} & \textbf{Attacks missed} \\
+\midrule
+Random Forest & 91.26\% & 0.00\% & 7.52\% \\
+Fixed rules & 76.56\% & 0.00\% & 69.45\% \\
+\bottomrule
+\end{tabular}
+\caption{Live model against fixed rules on held-out recordings.}
+\label{tab:live}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Test rows} \\
+\midrule
+normal & 0.963 & 1.000 & 0.981 & 1,645 \\
+bruteforce & 1.000 & 0.407 & 0.578 & 295 \\
+httpflood & 0.613 & 1.000 & 0.760 & 244 \\
+portscan & 1.000 & 0.765 & 0.867 & 170 \\
+synflood & 1.000 & 0.984 & 0.992 & 129 \\
+\bottomrule
+\end{tabular}
+\caption{Per-class results of the Random Forest.}
+\end{table}
+
+On the two attacks the fixed rules know, port scans and SYN floods, rules and model score about the same. The model wins because it also covers password guessing and HTTP floods, where the rules score zero. The weakest class is password guessing, which is named correctly only 41\% of the time. Figure~\ref{fig:confusion} shows why: most of the errors go to HTTP flood, because guessing passwords on the web login form produces many short web requests. These checks still count as an attack, which is what triggers a block, so the attacker is usually still stopped. About a quarter of port scan checks were judged normal, mostly in the slower scans.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/live_confusion.png}
+\caption{Confusion matrix of the live model on held-out recordings, as a share of each true class.}
+\label{fig:confusion}
+\end{figure}
+
+\subsection{Public benchmark: CICIDS2017}
+\label{sec:cicids}
+To test the method on data other researchers use, we trained a separate Random Forest (50 trees) on 857,175 flows from four CICIDS2017 files and tested it with the same 0.8 rule. This model is not the one in the IPS, because CICIDS2017 features come from a different tool and network. Every attack in the dataset was recorded once, so training and test flows come from the same run, which makes the task easier than a new network.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Test set} & \textbf{Accuracy} & \textbf{Normal flagged} & \textbf{Attacks missed} \\
+\midrule
+Only new, different flows (304,584) & 97.22\% & 0.18\% & 7.98\% \\
+All flows, with repeats (494,647) & 87.31\% & 10.59\% & 16.60\% \\
+\bottomrule
+\end{tabular}
+\caption{CICIDS2017 results.}
+\end{table}
+
+The two rows tell different stories. On flows that differ from each other and from the training data, the model does well. On all flows, where many are copies of each other, about one normal flow in ten is wrongly flagged. A single accuracy figure would have hidden this, and it supports our choice to train the live model on the network it protects.
+
+\subsection{Throughput and latency}
+We measured the cost of inspection in the virtual lab with iperf3 and ping from the normal user.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Configuration} & \textbf{Throughput} & \textbf{Ping} \\
+\midrule
+No IPS & 7,897 Mb/s & 0.28 ms \\
+Detect only & 383 Mb/s & 5.5 ms \\
+Blocking & 198 Mb/s & 6.6 ms \\
+\bottomrule
+\end{tabular}
+\caption{Throughput and latency with the AI model.}
+\end{table}
+
+Every packet that is not already blocked travels from the kernel to Python and back, and that is the bottleneck. These numbers come from one laptop and a virtual network, so real hardware will give different values, but the gap is large and is the main engineering limit of the project.
+
+\subsection{Automatic tests}
+Every part has automatic tests written with pytest: about 196 unit tests (packet parsing, features, model decisions, engine logic, dashboard state, attack commands and the safety guard), live engine tests in throwaway networks, and lab tests that run every attack profile. One of them runs the full demonstration: a real attack against the real engine, checking that the attacker is blocked and the normal user can still load the page. We also rehearsed the whole demonstration by driving the dashboard through a real browser. All tests passed on the final version.
+
+% ===================== 9 Status =====================
+\section{Project status}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Part} & \textbf{Status} & \textbf{Notes} \\
+\midrule
+Blocking engine & Done & blocks, releases, detect-only mode, protected and whitelisted addresses \\
+Virtual lab & Done & four namespaces, three services, one command to start or stop \\
+Attacks and normal traffic & Done & 24 attack variations and six kinds of normal activity \\
+AI model & Done & trained on 32 lab recordings, running live \\
+Dashboard & Done & live view, reasons, unblock, manual block, mode switch \\
+Tests & Done & unit, live and full-demo tests all pass \\
+One-click demo & Done & \texttt{Nigehbaan.bat} starts everything with an attack menu \\
+UDP port scans & Open & not detected \\
+High speed & Open & 198 Mb/s while blocking \\
+Real network & Open & tested only in our lab \\
+\bottomrule
+\end{tabularx}
+\caption{What is finished and what is still open.}
+\end{table}
+
+% ===================== 10 Limitations =====================
+\section{Limitations}
+\begin{itemize}
+  \item \textbf{UDP port scans are missed.} There were few UDP examples in training, and a UDP scan looks less unusual in our features than a TCP scan.
+  \item \textbf{Speed.} Python handles every packet that is not blocked, which limits throughput to about 200~Mb/s.
+  \item \textbf{Very slow attacks.} A scan slow enough to stay below the two-second window does not look unusual.
+  \item \textbf{Spoofed addresses.} Blocking by source address means a forged address could get an innocent computer blocked. Protected and whitelisted addresses reduce, but do not remove, this risk.
+  \item \textbf{One lab.} The model learned the traffic of one virtual network. A different network needs its own recordings.
+  \item \textbf{Known attack types only.} A classifier only knows the classes it was trained on.
+  \item \textbf{No content inspection.} Attacks inside the payload, such as SQL injection, are out of reach by design.
+  \item \textbf{Small evaluation.} Each live variation ran once, in the same lab the model was trained in.
+\end{itemize}
+
+% ===================== 11 Future work and usefulness =====================
+\section{Future work and usefulness}
+
+\subsection{Future work}
+\begin{enumerate}
+  \item \textbf{Speed.} Move packet handling from Python to C, or into the kernel with eBPF and XDP, so that only feature updates and scoring stay in Python.
+  \item \textbf{Hidden scans.} Record more UDP and slow scans, add a longer window alongside the two-second one, and retrain.
+  \item \textbf{Unknown attacks.} Add an anomaly detector such as an Isolation Forest, which can flag behaviour unlike anything in the normal training data, even for attack types it has never seen.
+  \item \textbf{Real networks.} Record the normal traffic of a real network, retrain, and run in detect-only mode first, so mistakes cause no harm.
+\end{enumerate}
+
+\subsection{Usefulness}
+Nigehbaan is a prototype, but the idea fits several settings. Small offices and schools rarely have a security team watching their network all day, and automatic blocking with clear reasons suits them. Any server with a login page is scanned and guessed at constantly. The lab itself is a safe way for students to see real attacks and defences. Finally, behaviour-based blocking works well next to a signature tool such as Snort: one catches known attacks precisely, including in the payload, and the other catches behaviour that no signature describes.
+
+% ===================== 12 Deliverables =====================
+\section{Deliverables}
+
+\subsection{Presentation}
+A 19-slide presentation (\texttt{docs/Nigehbaan\_Presentation.pptx}) covers the introduction, main features, how the system works, the lab and attacks, the AI model and its results, the dashboard, a live demonstration, the project status, limitations, future work and usefulness, the brochure and group participation. The live demonstration is started with one double-click and is backed up by a recorded video.
+
+\subsection{Brochure}
+A one-page A4 brochure, printed on both sides and folded in three, summarises the project for visitors (Figure~\ref{fig:brochure}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/brochure_outside.png}\hfill
+\includegraphics[width=0.49\textwidth]{figures/brochure_inside.png}
+\caption{The brochure: outside (left) and inside (right).}
+\label{fig:brochure}
+\end{figure}
+
+\subsection{Source code}
+All code, tests and documentation are in the project repository: \url{https://github.com/moazzam71005/ai_powered_ips}. Appendix~\ref{app:run} explains how to run it.
+
+% ===================== 13 Participation =====================
+\section{Group participation}
+Each member owned one part of the system and its share of the presentation.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l Y r@{}}
+\toprule
+\textbf{Member} & \textbf{CMS ID} & \textbf{Responsible for} & \textbf{Share} \\
+\midrule
+Muhammad Moazzam Imran & 458723 & IPS engine, kernel firewall, integration of all parts, demo launcher & 25\% \\
+Ahmad Shahmeer & 475027 & virtual lab, attack scripts, normal traffic, recordings & 25\% \\
+Muhammad Hassan Jawad & 469943 & feature extraction, AI model, CICIDS2017 benchmark, evaluation & 25\% \\
+Arshia Yaser & 459949 & dashboard, measurement tools, demo video & 25\% \\
+\bottomrule
+\end{tabularx}
+\caption{Group participation.}
+\end{table}
+
+% ===================== 14 Conclusion =====================
+\section{Conclusion}
+Nigehbaan shows that behaviour is enough to catch common network attacks. Fifteen simple measurements per source, scored by a Random Forest four times a second, blocked 23 of 24 live attack variations, usually within about a second, without blocking the normal user once. The model clearly beat fixed rules by covering attacks the rules do not know, and every decision comes with reasons a person can check. The work also showed where the approach falls short: Python limits the speed, UDP and very slow scans need more attention, and a model trained in one lab must be retrained for a new network. These are the next steps if the project continues.
+
+% ===================== References =====================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% ===================== Appendix =====================
+\appendix
+\section{Running the project}
+\label{app:run}
+On Windows with Ubuntu~24.04 in WSL2, from the project folder:
+
+\begin{lstlisting}
+sudo bash scripts/setup_ubuntu.sh      # install once
+sudo bash lab/setup.sh                 # lab tools, once
+# copy the trained model to data/model.joblib
+\end{lstlisting}
+
+To run the demonstration, double-click \texttt{Nigehbaan.bat}. It starts the lab, the IPS, the dashboard and a normal user, opens the dashboard at \url{http://127.0.0.1:5000}, and shows a menu: 1 port scan, 2 SYN flood, 3 password guessing, 4 HTTP flood, 5 check who can still open the website, 6 stop the attack, q quit and clean up.
+
+To run all automatic tests:
+\begin{lstlisting}
+sudo bash scripts/test.sh
+\end{lstlisting}
+
+The IPS needs a kernel with nftables queue support (\texttt{CONFIG\_NFT\_QUEUE}). Recent WSL2 kernels include it; older ones can be updated with \texttt{wsl --update}.
+
+\end{document}
